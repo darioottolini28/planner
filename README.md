@@ -27,7 +27,7 @@ Planner personale da aprire ogni giorno, anche su iPhone e iPad come app nella s
    - **Origini JavaScript autorizzate**: `https://darioottolini28.github.io`
    - **URI di reindirizzamento autorizzati**: `https://darioottolini28.github.io/planner/` (con la barra finale)
 5. Copia l’**ID client** (finisce con `.apps.googleusercontent.com`).
-6. Apri il Planner, tocca **☰ → Impostazioni**, incolla l’ID client e premi **Collega Google**.
+6. L’ID client di questo progetto è già scritto in `app.js` (`DEFAULT_CLIENT_ID`): apri il Planner e premi **Collega Google**. Per usarne un altro, incollalo in **☰ → Impostazioni**.
 
 Al primo accesso Google mostra «Google non ha verificato questa app»: è normale per un’app personale in modalità test. Tocca **Avanzate → Vai a Planner** e consenti l’accesso al calendario e ai dati dell’app su Drive.
 

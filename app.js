@@ -36,6 +36,9 @@ const S = {
   ev: { wk: null, list: [], state: 'off' },
   sync: { state: '', at: 0 }
 };
+// ID client OAuth del progetto Google «planner» (non è un segreto: identifica solo l'app)
+const DEFAULT_CLIENT_ID = '246691034620-e7caqu10qu1t2e1utc79c5c3trkod9nh.apps.googleusercontent.com';
+if (!S.g.clientId) S.g.clientId = DEFAULT_CLIENT_ID;
 ls.get(LS, []).forEach(i => S.items.set(i.id, i));
 const saveLocal = () => ls.set(LS, [...S.items.values()]);
 const saveG = () => ls.set(LSG, S.g);
