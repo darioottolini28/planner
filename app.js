@@ -806,6 +806,22 @@ async function processGcal() {
   if (touched && !failed && [...S.items.values()].some(i => i.gsync && i.gsyncBy === DEV)) schedGcal();
 }
 
+/* ---------- aggiornamento automatico ----------
+   Quando su GitHub c'è una versione nuova (version.json), la pagina si ricarica da sola. */
+const APP_VERSION = '202612221045';
+async function checkUpdate() {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = (await r.json()).v;
+    if (!v || v === APP_VERSION || dlg.open) return;
+    if (sessionStorage.getItem('planner-upd') === v) return;
+    sessionStorage.setItem('planner-upd', v);
+    await Promise.all(['./', 'index.html'].map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
+    location.reload();
+  } catch {}
+}
+
 /* ---------- avvio ---------- */
 function boot() {
   const back = readOAuth();
@@ -815,8 +831,10 @@ function boot() {
   }
   render();
   if (gOk()) { syncDrive(); loadWeek(); schedGcal(); }
+  checkUpdate();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    checkUpdate();
     renderStatus(); if (gOk()) { syncDrive(); loadWeek(true); } else renderWeek();
   });
   setInterval(() => { if (document.visibilityState === 'visible' && gOk() && !dlg.open) syncDrive(); }, 60e3);
