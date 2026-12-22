@@ -197,3 +197,19 @@ code{background:var(--card);border-radius:6px;padding:2px 6px;font-size:13px;ove
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;font-weight:700;z-index:20;max-width:calc(100vw - 24px)}
 .toast button{background:var(--acc);border:0;color:#fff;border-radius:10px;min-height:38px;padding:0 14px;font-weight:800}
 @media(prefers-reduced-motion:no-preference){.box,.ev{transition:filter .15s}}
+
+/* riquadri delle attività salvate anche su Google Calendar: blu */
+.ev.pl.gc{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.ev.pl.gc::before{border-color:#fff}
+.ev.pl.gc.done{color:#fff;opacity:.65}
+.ev.pl.gc.done::before{background:#fff}
+.ev em{font-style:normal;opacity:.75;font-weight:600}
+.ico.g{color:#1a73e8;border-color:#1a73e8}
+.tt .span{font-size:13px;font-weight:700;color:var(--mut);margin-left:6px;white-space:nowrap}
+/* data e ora */
+.dtrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dbtn{flex:1 1 11em;width:auto;text-align:left;font-weight:600;color:var(--ink)}
+.tsel{display:flex;align-items:center;gap:4px;color:var(--ink)}
+.tsel select{width:auto;min-width:4.6em}
+.icl{border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:6px;color:var(--ink);font-weight:500;flex-basis:100%}
+.dl .sw2{display:flex;align-items:center;gap:10px}

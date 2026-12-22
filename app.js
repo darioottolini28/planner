@@ -70,6 +70,7 @@ const markG = t => { if (t.gcal || t.gevent) { t.gsync = true; t.gsyncBy = DEV; 
 const isRep = t => t.repeat && t.repeat.type && t.repeat.type !== 'none';
 function dayOcc(t, d) {
   if (!t.date || d < t.date || t.skip?.[d]) return false;
+  if (!isRep(t) && t.endDate && t.endDate > t.date) return d <= t.endDate;
   const r = t.repeat || { type: 'none' }, dd = diff(t.date, d), n = Math.max(1, +r.every || 1);
   let idx = -1;
   switch (r.type) {
@@ -89,6 +90,19 @@ function dayOcc(t, d) {
   return true;
 }
 const occurs = dayOcc;
+const isMulti = t => !isRep(t) && !!t.endDate && t.endDate > t.date;
+const occKey = (t, d) => isMulti(t) ? t.date : d;
+const fmtIT = k => { const d = parse(k); return `${d.toLocaleDateString('it-IT', { weekday: 'short' })} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
+function timeLabel(t, d) {
+  if (!t.time || (d && d !== t.date)) return '';
+  return t.endTime && !isMulti(t) && t.endTime > t.time ? `${t.time}–${t.endTime}` : t.time;
+}
+function spanLabel(t) {
+  if (!isMulti(t)) return '';
+  const a = parse(t.date), b = parse(t.endDate);
+  const f = (d, m) => d.toLocaleDateString('it-IT', m ? { day: 'numeric', month: 'short' } : { day: 'numeric' });
+  return (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? f(a) : f(a, 1)) + '–' + f(b, 1);
+}
 function occList(t) {
   if (!isRep(t)) return t.date ? [t.date] : [];
   const r = t.repeat, finite = r.end === 'count' || (r.end === 'until' && r.until);
@@ -149,9 +163,10 @@ function homeView() {
   const dd = diff(t0, d);
   const rel = dd === 0 ? 'Oggi' : dd === 1 ? 'Domani' : dd === -1 ? 'Ieri' : dd > 0 ? `Fra ${dd} giorni` : `${-dd} giorni fa`;
   const ts = all('task');
+  const dn = t => !!t.done?.[occKey(t, d)], tl = t => timeLabel(t, d);
   const dayT = ts.filter(t => occurs(t, d)).sort((a, b) =>
-    (!!a.done?.[d]) - (!!b.done?.[d]) || (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || '').localeCompare(b.time || '') || (a.created||0) - (b.created||0));
-  const late = d === t0 ? ts.filter(t => !isRep(t) && t.date < t0 && !t.done?.[t.date]) : [];
+    dn(a) - dn(b) || (tl(a) ? 0 : 1) - (tl(b) ? 0 : 1) || tl(a).localeCompare(tl(b)) || (a.created||0) - (b.created||0));
+  const late = d === t0 ? ts.filter(t => !isRep(t) && (t.endDate && t.endDate > t.date ? t.endDate : t.date) < t0 && !t.done?.[t.date]) : [];
   const bs = bigs();
   return `<header class="band"><div class="wrap">
     <div class="top"><h1>Planner</h1><div class="tools">${statusBtn()}<button class="burger" data-act="settings" aria-label="Impostazioni">${BURGER}</button></div></div>
@@ -166,8 +181,8 @@ function homeView() {
         <button class="dlabel" data-act="cal" aria-label="Apri il calendario"><b>${esc(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</b><small>${esc(rel)} · cambia data</small></button>
         <button class="nav" data-act="next" aria-label="Giorno successivo">›</button>${d !== t0 ? '<button class="pill" data-act="today">Oggi</button>' : ''}</div>
       ${late.length ? `<div class="late"><h3>Rimasti indietro</h3><ul>${late.map(t => `<li data-id="${t.id}"><span>${esc(t.title)} <span class="note">${esc(fmt(t.date, { day: 'numeric', month: 'short' }))}</span></span><button class="ghost" data-act="carry">Sposta a oggi</button></li>`).join('')}</ul></div>` : ''}
-      <div class="dayh"><h2>To-do di oggi</h2><small>${dayT.filter(t => t.done?.[d]).length}/${dayT.length}</small></div>
-      <ul id="daylist">${dayT.map(t => taskRow(t, d)).join('') || '<li class="empty">Niente in programma per questo giorno.</li>'}</ul>
+      <div class="dayh"><h2>To-do di oggi</h2><small>${dayT.filter(dn).length}/${dayT.length}</small></div>
+      <ul id="daylist">${dayT.map(t => taskRow(t, occKey(t, d), d)).join('') || '<li class="empty">Niente in programma per questo giorno.</li>'}</ul>
       <input class="in quick" data-k="q-day" data-f="quick" placeholder="Aggiungi attività e premi Invio" aria-label="Nuova attività" enterkeyhint="done">
     </section>
     <section class="week" id="week" aria-label="Settimana">${weekInner()}</section>
@@ -178,12 +193,12 @@ function boxHTML(m) {
   const td = tasksOf(m.id).filter(t => occurs(t, today()) && !t.done?.[today()]).length;
   return `<button class="box" data-act="goto" data-id="${m.id}" style="--c:${okColor(m.color)}"><b>${esc(m.title)}</b><span>${s.length ? `${open} da fare su ${s.length}` : 'To-do list vuota'}${td ? ` · ${td} oggi` : ''}</span></button>`;
 }
-function taskRow(t, o) {
+function taskRow(t, o, day) {
   const done = !!t.done?.[o], list = t.list || [], ld = (t.ldone?.[o] || []).filter(x => list.some(l => l.id === x)), open = S.open.has(t.id + o), tg = tagLabel(t);
   return `<li class="task${done ? ' done' : ''}" data-id="${t.id}" data-occ="${o}">
    <div class="trow"><button class="chk" data-act="toggle" aria-pressed="${done}" aria-label="Fatto"><i></i></button>
-   <button class="tt" data-act="edit">${t.time ? `<time>${esc(t.time)}</time>` : ''}${esc(t.title)}</button>
-   <div class="meta">${isRep(t) ? `<span class="ico" title="${esc(repLabel(t))}" aria-label="${esc(repLabel(t))}">↻</span>` : ''}${t.gcal ? '<span class="ico g" title="Anche su Google Calendar">G</span>' : ''}
+   <button class="tt" data-act="edit">${timeLabel(t, day) ? `<time>${esc(timeLabel(t, day))}</time>` : ''}${esc(t.title)}${isMulti(t) ? ` <span class="span">${esc(spanLabel(t))}</span>` : ''}</button>
+   <div class="meta">${isRep(t) ? `<span class="ico" title="${esc(repLabel(t))}" aria-label="${esc(repLabel(t))}">↻</span>` : ''}${t.gcal ? '<span class="ico g" title="Anche su Google Calendar">Google</span>' : ''}
    <button class="cnt" data-act="expand" aria-expanded="${open}" aria-label="Sotto-elenco">${list.length ? ld.length + '/' + list.length : '☰'}</button>
    <button class="tag${tg ? ' on' : ''}" data-act="tag" style="--c:${tg ? tg.c : 'transparent'}">${tg ? esc(tg.txt) : '+ obiettivo'}</button></div></div>
    ${open ? `<ul class="subl">${list.map(x => { const ok = ld.includes(x.id); return `<li class="${ok ? 'ok' : ''}" data-li="${x.id}"><button class="chk s" data-act="litem" aria-pressed="${ok}" aria-label="Fatto"><i></i></button><span>${esc(x.t)}</span><button class="rm" data-act="rmli" aria-label="Togli voce">×</button></li>`; }).join('')}<li><input class="in" data-k="li-${t.id}" data-f="li" placeholder="Aggiungi voce e premi Invio" aria-label="Nuova voce del sotto-elenco" enterkeyhint="done"></li></ul>` : ''}
@@ -208,9 +223,9 @@ function weekInner() {
       const pt = tasks.filter(t => occurs(t, d));
       const timed = [
         ...ge.filter(e => !e.ad).map(e => ({ k: e.s < ds ? '00:00' : hhmm(e.s), h: evHTML(e, e.s < ds ? '' : hhmm(e.s)) })),
-        ...pt.filter(t => t.time).map(t => ({ k: t.time, h: plHTML(t, d) }))
+        ...pt.filter(t => timeLabel(t, d)).map(t => ({ k: t.time, h: plHTML(t, d) }))
       ].sort((a, b) => a.k.localeCompare(b.k));
-      const items = [...ge.filter(e => e.ad).map(e => evHTML(e, '')), ...pt.filter(t => !t.time).map(t => plHTML(t, d)), ...timed.map(x => x.h)];
+      const items = [...ge.filter(e => e.ad).map(e => evHTML(e, '')), ...pt.filter(t => !timeLabel(t, d)).sort((a, b) => isMulti(b) - isMulti(a)).map(t => plHTML(t, d)), ...timed.map(x => x.h)];
       return `<div class="wday${d === t0 ? ' td' : ''}${d === S.day ? ' sel' : ''}"><button class="wd" data-act="pick" data-d="${d}" aria-label="${esc(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}"><span>${esc(fmt(d, { weekday: 'short' }))}</span><b>${ds.getDate()}</b></button>
         <div class="evs">${items.join('') || '<span class="none">—</span>'}</div></div>`;
     }).join('')}</div>`;
@@ -222,7 +237,8 @@ function evHTML(e, time) {
 }
 function plHTML(t, d) {
   const tg = tagLabel(t);
-  return `<button class="ev pl${t.done?.[d] ? ' done' : ''}" data-act="edit" data-tid="${t.id}" data-occ="${d}" style="--c:${tg ? tg.c : 'var(--acc)'}"><span>${t.time ? `<b>${esc(t.time)}</b>` : ''}${esc(t.title)}</span></button>`;
+  const o = occKey(t, d), tm = timeLabel(t, d);
+  return `<button class="ev pl${t.gcal ? ' gc' : ''}${t.done?.[o] ? ' done' : ''}" data-act="edit" data-tid="${t.id}" data-occ="${o}" style="--c:${tg ? tg.c : 'var(--acc)'}"><span>${tm ? `<b>${esc(tm)}</b>` : ''}${esc(t.title)}${isMulti(t) && d !== t.date ? ' <em>(continua)</em>' : ''}</span></button>`;
 }
 function renderWeek() { const w = $('#week'); if (w) w.innerHTML = weekInner(); }
 
@@ -255,7 +271,7 @@ function nodeHTML(n) {
 function actHTML(t) {
   const occ = occList(t), t0 = today(), done = occ.filter(d => t.done?.[d]).length;
   const finite = !isRep(t) || t.repeat.end === 'count' || t.repeat.end === 'until';
-  return `<div class="act" data-tid="${t.id}"><div class="ahead"><button data-act="edit" data-tid="${t.id}">${isRep(t) ? '↻ ' : ''}${esc(t.title)} <em>${esc(repLabel(t).toLowerCase())}${t.time ? ' · ' + esc(t.time) : ''}</em></button><span class="nc">${done}/${occ.length}${finite ? '' : ' (2 sett.)'}</span></div>
+  return `<div class="act" data-tid="${t.id}"><div class="ahead"><button data-act="edit" data-tid="${t.id}">${isRep(t) ? '↻ ' : ''}${esc(t.title)} <em>${isMulti(t) ? esc(spanLabel(t)) : esc(repLabel(t).toLowerCase())}${timeLabel(t) ? ' · ' + esc(timeLabel(t)) : ''}</em></button><span class="nc">${done}/${occ.length}${finite ? '' : ' (2 sett.)'}</span></div>
     <div class="occ">${occ.map(d => `<button class="oc${d === t0 ? ' td' : ''}" data-act="otoggle" data-tid="${t.id}" data-occ="${d}" aria-pressed="${!!t.done?.[d]}"><i></i>${esc(fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }))}</button>`).join('')}</div></div>`;
 }
 
@@ -330,33 +346,69 @@ function macroDlg() {
 }
 
 /* editor attività */
+/* selettori di data (gg/mm/aaaa) e di ora (24 ore), uguali su ogni dispositivo */
+function monthHTML(m0, sel) {
+  const first = parse(m0), start = monday(m0), t0 = today();
+  return `<div class="mhead"><button type="button" class="nav" data-mv="-1" aria-label="Mese precedente">‹</button><b>${esc(first.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }))}</b><button type="button" class="nav" data-mv="1" aria-label="Mese successivo">›</button></div>
+    <div class="mcal">${['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map(x => `<span>${x}</span>`).join('')}${[...Array(42)].map((_, i) => { const d = addDays(start, i); return `<button type="button" data-d="${d}" class="${parse(d).getMonth() !== first.getMonth() ? 'o ' : ''}${d === t0 ? 'td ' : ''}${d === sel ? 'sel' : ''}">${parse(d).getDate()}</button>`; }).join('')}</div>`;
+}
+const dateField = id => `<button type="button" class="in dbtn" id="${id}"></button><div class="icl" id="${id}-cal" hidden></div>`;
+function bindDate(id, get, set, onchange) {
+  const b = $('#' + id), c = $('#' + id + '-cal'); let m = null;
+  const show = () => { b.textContent = fmtIT(get()); };
+  const draw = () => { c.innerHTML = monthHTML(m, get()); };
+  b.onclick = () => { dlg.querySelectorAll('.icl').forEach(x => { if (x !== c) x.hidden = true; }); if (c.hidden) { m = get().slice(0, 8) + '01'; draw(); c.hidden = false; } else c.hidden = true; };
+  c.onclick = e => {
+    const x = e.target.closest('button'); if (!x) return;
+    if (x.dataset.mv) { const d = parse(m); d.setMonth(d.getMonth() + +x.dataset.mv); m = key(d); draw(); }
+    else if (x.dataset.d) { set(x.dataset.d); show(); c.hidden = true; onchange && onchange(); }
+  };
+  show(); return show;
+}
+function timeField(id, v) {
+  const [h, mi] = (v || '').split(':');
+  const mins = [...Array(12)].map((_, i) => pad(i * 5)); if (mi && !mins.includes(mi)) mins.push(mi);
+  return `<div class="tsel"><select class="in" id="${id}-h" aria-label="Ora"><option value="">--</option>${[...Array(24)].map((_, i) => `<option${pad(i) === h ? ' selected' : ''}>${pad(i)}</option>`).join('')}</select><span>:</span><select class="in" id="${id}-m" aria-label="Minuti">${mins.sort().map(x => `<option${x === (mi || '00') ? ' selected' : ''}>${x}</option>`).join('')}</select></div>`;
+}
+const readTime = id => { const h = $('#' + id + '-h').value; return h ? h + ':' + $('#' + id + '-m').value : ''; };
+
+/* editor attività */
 function editTask(t, occ, draft) {
   const dr = draft || (t ? structuredClone(t) : newTask());
   const isNew = !S.items.get(dr.id);
   dr.list = dr.list || []; dr.repeat = dr.repeat || { type: 'none' };
   const r = dr.repeat;
+  const dv = { date: dr.date || S.day, end: dr.endDate && dr.endDate > dr.date ? dr.endDate : dr.date || S.day, until: r.until || addDays(dr.date || S.day, 9) };
+  if (!dr.endTime && dr.time) { const [h, m] = dr.time.split(':').map(Number), x = h * 60 + m + (dr.dur || 60); if (x < 1440) dr.endTime = pad(Math.floor(x / 60)) + ':' + pad(x % 60); }
   const drawTag = () => { const tg = tagLabel(dr), b = $('#f-tag'); b.className = 'tag' + (tg ? ' on' : ''); b.style.setProperty('--c', tg ? tg.c : 'transparent'); b.textContent = tg ? tg.txt : '+ Collega a un obiettivo'; };
   const drawList = () => { $('#f-list').innerHTML = dr.list.map((x, i) => `<li><input class="in" data-i="${i}" value="${esc(x.t)}" aria-label="Voce"><button type="button" class="mini" data-rm="${i}" aria-label="Togli">×</button></li>`).join(''); };
+  let showEnd = () => {};
   const sync = () => {
+    const multi = dv.end > dv.date;
+    $('#f-represt').hidden = multi;
+    $('#f-multinote').hidden = !multi; $('#f-multihint').hidden = multi;
     const rep = $('#f-rep').value;
-    $('#f-custom').hidden = rep !== 'custom';
-    $('#f-endrow').hidden = rep === 'none';
+    $('#f-custom').hidden = multi || rep !== 'custom';
+    $('#f-endrow').hidden = multi || rep === 'none';
     const end = $('#f-end').value;
     $('#f-count').closest('label').hidden = end !== 'count';
-    $('#f-until').closest('label').hidden = end !== 'until';
-    $('#f-dur').closest('label').hidden = !$('#f-time').value;
+    $('#f-untilw').hidden = end !== 'until';
+    $('#f-etimew').hidden = !$('#f-time-h').value;
   };
   openDlg(`<form class="dl" id="ef"><h3>${isNew ? 'Nuova attività' : 'Attività'}</h3>
     <label>Titolo<input class="in" id="f-title" required value="${esc(dr.title)}"></label>
-    <div class="two"><label>Giorno<input class="in" type="date" id="f-date" value="${esc(dr.date)}" required></label>
-    <label>Orario (facoltativo)<input class="in" type="time" id="f-time" value="${esc(dr.time || '')}"></label></div>
-    <label>Durata<select class="in" id="f-dur">${[15, 30, 45, 60, 90, 120, 180, 240].map(m => `<option value="${m}">${m < 60 ? m + ' min' : (m / 60) + (m === 60 ? ' ora' : ' ore')}</option>`).join('')}</select></label>
+    <div class="fld">Inizio<div class="dtrow">${dateField('f-date')}${timeField('f-time', dr.time)}</div></div>
+    <div class="fld">Fine<div class="dtrow">${dateField('f-edate')}<span id="f-etimew">${timeField('f-etime', dr.endTime)}</span></div></div>
+    <p class="note" id="f-multinote" style="margin:-6px 0 0">Attività di più giorni: compare in ogni giorno, da spuntare una volta sola.</p>
+    <p class="note" id="f-multihint" style="margin:-6px 0 0">Per un’attività di più giorni (es. un viaggio) scegli come fine un altro giorno.</p>
+    <div id="f-represt" class="dl" style="padding:0">
     <label>Ripeti<select class="in" id="f-rep"><option value="none">Non ripetere</option><option value="daily">Ogni giorno</option><option value="weekly">Ogni settimana (7 giorni)</option><option value="monthly">Ogni mese</option><option value="custom">Intervallo personalizzato…</option></select></label>
     <div class="two" id="f-custom"><label>Ogni<input class="in" type="number" min="1" inputmode="numeric" id="f-every" value="${+r.every || 2}"></label>
       <label>Unità<select class="in" id="f-unit"><option value="days">giorni</option><option value="weeks">settimane</option><option value="months">mesi</option></select></label></div>
-    <div class="two" id="f-endrow"><label>Fine<select class="in" id="f-end"><option value="never">Mai</option><option value="count">Dopo un numero di volte</option><option value="until">Fino a una data</option></select></label>
+    <div class="two" id="f-endrow"><label>Fine della ripetizione<select class="in" id="f-end"><option value="never">Mai</option><option value="count">Dopo un numero di volte</option><option value="until">Fino a una data</option></select></label>
       <label>Quante volte<input class="in" type="number" min="1" inputmode="numeric" id="f-count" value="${+r.count || 10}"></label>
-      <label>Ultimo giorno<input class="in" type="date" id="f-until" value="${esc(r.until || addDays(dr.date, 9))}"></label></div>
+      <div class="fld" id="f-untilw">Ultimo giorno${dateField('f-until')}</div></div>
+    </div>
     <div class="fld">Obiettivo<div><button type="button" class="tag" id="f-tag"></button></div></div>
     <div class="fld">Sotto-elenco<ul id="f-list"></ul><input class="in" id="f-newli" placeholder="Aggiungi voce e premi Invio" enterkeyhint="done"></div>
     <label class="sw2"><input type="checkbox" id="f-gcal" ${dr.gcal ? 'checked' : ''}> Salva anche su Google Calendar</label>
@@ -364,9 +416,17 @@ function editTask(t, occ, draft) {
     <div class="acts" id="f-acts">${isNew ? '' : '<button type="button" class="danger" id="f-del">Elimina</button>'}<button type="button" class="ghost" id="f-x">Annulla</button><button class="primary">Salva</button></div>
     <div class="acts" id="f-delopts" hidden><span class="note" style="margin-right:auto">Eliminare…</span><button type="button" class="ghost" id="f-del1">Solo questa volta</button><button type="button" class="danger" id="f-delall">Tutte le ripetizioni</button></div>
   </form>`, () => {
-    $('#f-rep').value = r.type || 'none'; $('#f-unit').value = r.unit || 'days'; $('#f-end').value = r.end || 'never'; $('#f-dur').value = String(dr.dur || 60);
+    $('#f-rep').value = r.type || 'none'; $('#f-unit').value = r.unit || 'days'; $('#f-end').value = r.end || 'never';
+    bindDate('f-date', () => dv.date, v => { const sh = diff(dv.date, v); dv.date = v; dv.end = addDays(dv.end, sh); if (dv.until < v) dv.until = v; showEnd(); }, sync);
+    showEnd = bindDate('f-edate', () => dv.end, v => { dv.end = v < dv.date ? dv.date : v; }, sync);
+    bindDate('f-until', () => dv.until, v => { dv.until = v < dv.date ? dv.date : v; });
     sync(); drawTag(); drawList();
-    ['#f-rep', '#f-end', '#f-time'].forEach(s => $(s).addEventListener('input', sync));
+    ['#f-rep', '#f-end', '#f-time-h'].forEach(x => $(x).addEventListener('input', sync));
+    $('#f-time-h').addEventListener('change', () => {
+      const st = readTime('f-time'); if (!st || readTime('f-etime')) return;
+      const [h, m] = st.split(':').map(Number), x = Math.min(h * 60 + m + 60, 23 * 60 + 55);
+      $('#f-etime-h').value = pad(Math.floor(x / 60)); $('#f-etime-m').value = pad(x % 60 - x % 5);
+    });
     $('#f-tag').onclick = () => { readForm(); pickTag({ m: dr.tagMacro }, (m, s) => { dr.tagMacro = m; dr.tagSub = s; editTask(t, occ, dr); }, () => editTask(t, occ, dr)); };
     $('#f-list').oninput = e => { const i = e.target.dataset.i; if (i != null) dr.list[i].t = e.target.value; };
     $('#f-list').onclick = e => { const i = e.target.dataset.rm; if (i != null) { dr.list.splice(+i, 1); drawList(); } };
@@ -387,10 +447,14 @@ function editTask(t, occ, draft) {
   });
   function readForm() {
     dr.title = $('#f-title').value.trim();
-    dr.date = $('#f-date').value || dr.date || S.day;
-    dr.time = $('#f-time').value || '';
-    dr.dur = +$('#f-dur').value || 60;
-    dr.repeat = { type: $('#f-rep').value, every: Math.max(1, +$('#f-every').value || 1), unit: $('#f-unit').value, end: $('#f-end').value, count: Math.max(1, +$('#f-count').value || 1), until: $('#f-until').value || '' };
+    dr.date = dv.date;
+    dr.endDate = dv.end > dv.date ? dv.end : '';
+    dr.time = readTime('f-time');
+    const et = dr.time ? readTime('f-etime') : '';
+    dr.endTime = et && (dr.endDate || et > dr.time) ? et : '';
+    if (dr.time && dr.endTime && !dr.endDate) { const [a, b2] = dr.time.split(':').map(Number), [c, d] = dr.endTime.split(':').map(Number); dr.dur = c * 60 + d - (a * 60 + b2); }
+    else dr.dur = 60;
+    dr.repeat = dr.endDate ? { type: 'none' } : { type: $('#f-rep').value, every: Math.max(1, +$('#f-every').value || 1), unit: $('#f-unit').value, end: $('#f-end').value, count: Math.max(1, +$('#f-count').value || 1), until: dv.until };
     if (dr.repeat.end === 'until' && dr.repeat.until < dr.date) dr.repeat.until = dr.date;
     dr.gcal = $('#f-gcal').checked;
   }
@@ -497,7 +561,7 @@ document.addEventListener('click', e => {
     case 'rmli': { const c = structuredClone(t), id = b.closest('[data-li]').dataset.li; c.list = c.list.filter(x => x.id !== id); put(c); break; }
     case 'tag': pickTag({ m: t.tagMacro }, (mm, ss) => { const c = structuredClone(S.items.get(t.id)); c.tagMacro = mm; c.tagSub = ss; put(markG(c), 1); }); break;
     case 'edit': { const x = S.items.get(b.dataset.tid || (t && t.id)); if (x) editTask(x, b.dataset.occ || o); break; }
-    case 'carry': { const c = structuredClone(S.items.get(b.closest('[data-id]').dataset.id)); c.date = today(); put(markG(c)); break; }
+    case 'carry': { const c = structuredClone(S.items.get(b.closest('[data-id]').dataset.id)), sh = diff(c.date, today()); c.date = today(); if (c.endDate) c.endDate = addDays(c.endDate, sh); put(markG(c)); break; }
     case 'gmenu': S.menu = !S.menu; render(); break;
     case 'color': { const c = structuredClone(m); c.color = b.dataset.c; put(c); break; }
     case 'addtop': { const s = newSub(m.id, m.id, 'Nuova voce'); S.focusK = 'n-' + s.id; S.sel = true; render(); break; }
@@ -695,8 +759,12 @@ function rrule(t) {
 function evBody(t) {
   const tg = tagLabel(t);
   const b = { summary: t.title, description: 'Dal Planner' + (tg ? ' · ' + tg.txt : '') + ((t.list || []).length ? '\n\n' + t.list.map(x => '• ' + x.t).join('\n') : ''), extendedProperties: { private: { plannerId: t.id } } };
-  if (t.time) { b.start = { dateTime: localDT(t.date, t.time), timeZone: TZ }; b.end = { dateTime: localDT(t.date, t.time, t.dur || 60), timeZone: TZ }; }
-  else { b.start = { date: t.date }; b.end = { date: addDays(t.date, 1) }; }
+  const ed = isMulti(t) ? t.endDate : t.date;
+  if (t.time) {
+    b.start = { dateTime: localDT(t.date, t.time), timeZone: TZ };
+    const okEnd = t.endTime && (ed > t.date || t.endTime > t.time);
+    b.end = { dateTime: okEnd ? `${ed}T${t.endTime}:00` : ed > t.date ? localDT(ed, t.time) : localDT(t.date, t.time, t.dur || 60), timeZone: TZ };
+  } else { b.start = { date: t.date }; b.end = { date: addDays(ed, 1) }; }
   const rr = rrule(t);
   if (rr) {
     b.recurrence = [rr];
