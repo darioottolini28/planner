@@ -199,12 +199,12 @@ code{background:var(--card);border-radius:6px;padding:2px 6px;font-size:13px;ove
 @media(prefers-reduced-motion:no-preference){.box,.ev{transition:filter .15s}}
 
 /* riquadri delle attività salvate anche su Google Calendar: blu */
-.ev.pl.gc{background:#1a73e8;border-color:#1a73e8;color:#fff}
-.ev.pl.gc::before{border-color:#fff}
-.ev.pl.gc.done{color:#fff;opacity:.65}
-.ev.pl.gc.done::before{background:#fff}
+.ev.pl.gc{background:#c8d9ee;border-color:#c8d9ee;color:#1d2a3d}
+.ev.pl.gc::before{border-color:#4a6f9c}
+.ev.pl.gc.done{color:#4a5a70;opacity:.75}
+.ev.pl.gc.done::before{background:#4a6f9c}
 .ev em{font-style:normal;opacity:.75;font-weight:600}
-.ico.g{color:#1a73e8;border-color:#1a73e8}
+.ico.g{color:#1d2a3d;background:#c8d9ee;border-color:#c8d9ee}
 .tt .span{font-size:13px;font-weight:700;color:var(--mut);margin-left:6px;white-space:nowrap}
 /* data e ora */
 .dtrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}

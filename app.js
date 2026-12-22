@@ -808,7 +808,7 @@ async function processGcal() {
 
 /* ---------- aggiornamento automatico ----------
    Quando su GitHub c'è una versione nuova (version.json), la pagina si ricarica da sola. */
-const APP_VERSION = '202612221045';
+const APP_VERSION = '202612221048';
 async function checkUpdate() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
