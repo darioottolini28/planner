@@ -14,7 +14,7 @@ Planner personale da aprire ogni giorno, anche su iPhone e iPad come app nella s
 
 1. Nel repository: **Settings → Pages**.
 2. In «Build and deployment» scegli **Deploy from a branch**, branch `main`, cartella `/ (root)`, e salva.
-3. Dopo un minuto il Planner è su `https://TUO-UTENTE.github.io/planner/`.
+3. Dopo un minuto il Planner è su `https://darioottolini28.github.io/planner/`.
 
 ## 2. Collegare Google (una volta sola, circa 10 minuti, gratis)
 
@@ -24,8 +24,8 @@ Planner personale da aprire ogni giorno, anche su iPhone e iPad come app nella s
    - tipo di utenti **Esterno**, nome app «Planner», la tua email come contatto;
    - in **Pubblico / Audience** lascia lo stato **Test** e aggiungi la tua email tra gli **utenti di test**.
 4. **Client → Crea client**, tipo **Applicazione web**:
-   - **Origini JavaScript autorizzate**: `https://TUO-UTENTE.github.io`
-   - **URI di reindirizzamento autorizzati**: `https://TUO-UTENTE.github.io/planner/` (con la barra finale)
+   - **Origini JavaScript autorizzate**: `https://darioottolini28.github.io`
+   - **URI di reindirizzamento autorizzati**: `https://darioottolini28.github.io/planner/` (con la barra finale)
 5. Copia l’**ID client** (finisce con `.apps.googleusercontent.com`).
 6. Apri il Planner, tocca **☰ → Impostazioni**, incolla l’ID client e premi **Collega Google**.
 
