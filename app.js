@@ -853,22 +853,25 @@ async function processGcal() {
 
 /* ---------- aggiornamento automatico ----------
    Quando su GitHub c'è una versione nuova (version.json), la pagina si ricarica da sola. */
-const APP_VERSION = '202612261541';
+const APP_VERSION = '202612261543';
 async function checkUpdate() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return;
     const v = (await r.json()).v;
     if (!v || v === APP_VERSION || dlg.open) return;
-    if (sessionStorage.getItem('planner-upd') === v) return;
-    sessionStorage.setItem('planner-upd', v);
-    await Promise.all(['./', 'index.html'].map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
-    location.reload();
+    // al massimo un tentativo ogni 2 minuti, per non ricaricare a vuoto se il server manda ancora la pagina vecchia
+    const last = +(sessionStorage.getItem('planner-upd-at') || 0);
+    if (Date.now() - last < 120e3) return;
+    sessionStorage.setItem('planner-upd-at', String(Date.now()));
+    // un indirizzo nuovo (?v=…) scavalca la memoria del browser e dell'app nella Home
+    location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
   } catch {}
 }
 
 /* ---------- avvio ---------- */
 function boot() {
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   const back = readOAuth();
   if (!back && S.g.clientId && S.g.was && !gOk()) {
     let tried = false; try { tried = sessionStorage.getItem('planner-silent') === '1'; sessionStorage.setItem('planner-silent', '1'); } catch { tried = true; }
