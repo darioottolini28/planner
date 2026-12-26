@@ -221,12 +221,12 @@ function noDateHTML(d) {
       return `<li class="wk${c >= w.times ? ' full' : ''}" data-wid="${w.id}"><button class="wt" data-act="editnd">${esc(w.title)}</button><span class="nc">${c}/${w.times}</span>
         <div class="bxs">${[...Array(w.times)].map((_, i) => `<button class="bx" data-act="wbox" data-i="${i}" aria-pressed="${i < c}" aria-label="${esc(w.title)}: volta ${i + 1} di ${w.times}"></button>`).join('')}</div></li>`;
     }).join('') || '<li class="empty">Es. 5 sessioni di palestra, 4 di greco.</li>'}</ul>
-    <div class="row2 quick"><input class="in" data-k="q-wk" data-f="qwk" placeholder="Aggiungi e premi Invio" aria-label="Nuova attività settimanale" enterkeyhint="done">
+    <div class="row2 quick"><input class="in" data-k="q-wk" data-f="qwk" placeholder="+ Aggiungi" aria-label="Nuova attività settimanale" enterkeyhint="done">
       <select class="in wkn" id="q-wkn" aria-label="Volte a settimana">${[...Array(14)].map((_, i) => `<option value="${i + 1}"${i + 1 === n ? ' selected' : ''}>${i + 1} ${i ? 'volte' : 'volta'}</option>`).join('')}</select></div>
     <hr class="sep">
     <h3 class="nh">Finché non le fai</h3>
     <ul>${os.map(o => `<li class="task${o.doneOn ? ' done' : ''}" data-oid="${o.id}"><div class="trow"><button class="chk" data-act="otog" aria-pressed="${!!o.doneOn}" aria-label="Fatto"><i></i></button><button class="tt" data-act="editnd">${esc(o.title)}</button></div></li>`).join('') || '<li class="empty">Le cose da fare prima o poi: restano qui finché non le spunti.</li>'}</ul>
-    <input class="in quick" data-k="q-open" data-f="qopen" placeholder="Aggiungi e premi Invio" aria-label="Nuova cosa da fare senza data" enterkeyhint="done">
+    <input class="in quick" data-k="q-open" data-f="qopen" placeholder="+ Aggiungi" aria-label="Nuova cosa da fare senza data" enterkeyhint="done">
   </div>`;
 }
 function editNoDate(it) {
@@ -853,7 +853,7 @@ async function processGcal() {
 
 /* ---------- aggiornamento automatico ----------
    Quando su GitHub c'è una versione nuova (version.json), la pagina si ricarica da sola. */
-const APP_VERSION = '202612261543';
+const APP_VERSION = '202612261546';
 async function checkUpdate() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
