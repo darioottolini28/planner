@@ -184,6 +184,7 @@ function homeView() {
       <div class="dayh"><h2>To-do di oggi</h2><small>${dayT.filter(dn).length}/${dayT.length}</small></div>
       <ul id="daylist">${dayT.map(t => taskRow(t, occKey(t, d), d)).join('') || '<li class="empty">Niente in programma per questo giorno.</li>'}</ul>
       <input class="in quick" data-k="q-day" data-f="quick" placeholder="Aggiungi attività e premi Invio" aria-label="Nuova attività" enterkeyhint="done">
+      ${noDateHTML(d)}
     </section>
     <section class="week" id="week" aria-label="Settimana">${weekInner()}</section>
   </main>`;
@@ -203,6 +204,41 @@ function taskRow(t, o, day) {
    <button class="tag${tg ? ' on' : ''}" data-act="tag" style="--c:${tg ? tg.c : 'transparent'}">${tg ? esc(tg.txt) : '+ obiettivo'}</button></div></div>
    ${open ? `<ul class="subl">${list.map(x => { const ok = ld.includes(x.id); return `<li class="${ok ? 'ok' : ''}" data-li="${x.id}"><button class="chk s" data-act="litem" aria-pressed="${ok}" aria-label="Fatto"><i></i></button><span>${esc(x.t)}</span><button class="rm" data-act="rmli" aria-label="Togli voce">×</button></li>`; }).join('')}<li><input class="in" data-k="li-${t.id}" data-f="li" placeholder="Aggiungi voce e premi Invio" aria-label="Nuova voce del sotto-elenco" enterkeyhint="done"></li></ul>` : ''}
   </li>`;
+}
+
+/* --- senza data: obiettivi settimanali con caselline e cose da fare finché non le fai --- */
+const openVisible = (o, d) => (o.createdDay || '') <= d && (!o.doneOn || o.doneOn >= d);
+function noDateHTML(d) {
+  const wk = monday(d);
+  const ws = all('weekly').sort(byOrder);
+  const os = all('open').filter(o => openVisible(o, d)).sort((a, b) => (!!a.doneOn) - (!!b.doneOn) || byOrder(a, b));
+  const n = S.wkn || 3;
+  return `<div class="nod">
+    <div class="dayh"><h2>Senza data</h2></div>
+    <h3 class="nh">Ogni settimana <span class="note">${esc(fmt(wk, { day: 'numeric', month: 'short' }))} – ${esc(fmt(addDays(wk, 6), { day: 'numeric', month: 'short' }))}</span></h3>
+    <ul>${ws.map(w => {
+      const c = Math.min(w.done?.[wk] || 0, w.times);
+      return `<li class="wk${c >= w.times ? ' full' : ''}" data-wid="${w.id}"><button class="wt" data-act="editnd">${esc(w.title)}</button><span class="nc">${c}/${w.times}</span>
+        <div class="bxs">${[...Array(w.times)].map((_, i) => `<button class="bx" data-act="wbox" data-i="${i}" aria-pressed="${i < c}" aria-label="${esc(w.title)}: volta ${i + 1} di ${w.times}"></button>`).join('')}</div></li>`;
+    }).join('') || '<li class="empty">Es. 5 sessioni di palestra, 4 di greco.</li>'}</ul>
+    <div class="row2 quick"><input class="in" data-k="q-wk" data-f="qwk" placeholder="Aggiungi e premi Invio" aria-label="Nuova attività settimanale" enterkeyhint="done">
+      <select class="in wkn" id="q-wkn" aria-label="Volte a settimana">${[...Array(14)].map((_, i) => `<option value="${i + 1}"${i + 1 === n ? ' selected' : ''}>${i + 1} ${i ? 'volte' : 'volta'}</option>`).join('')}</select></div>
+    <hr class="sep">
+    <h3 class="nh">Finché non le fai</h3>
+    <ul>${os.map(o => `<li class="task${o.doneOn ? ' done' : ''}" data-oid="${o.id}"><div class="trow"><button class="chk" data-act="otog" aria-pressed="${!!o.doneOn}" aria-label="Fatto"><i></i></button><button class="tt" data-act="editnd">${esc(o.title)}</button></div></li>`).join('') || '<li class="empty">Le cose da fare prima o poi: restano qui finché non le spunti.</li>'}</ul>
+    <input class="in quick" data-k="q-open" data-f="qopen" placeholder="Aggiungi e premi Invio" aria-label="Nuova cosa da fare senza data" enterkeyhint="done">
+  </div>`;
+}
+function editNoDate(it) {
+  const wk = it.kind === 'weekly';
+  openDlg(`<form class="dl" id="nf"><h3>${wk ? 'Ogni settimana' : 'Senza data'}</h3>
+    <label>Titolo<input class="in" id="n-title" required value="${esc(it.title)}"></label>
+    ${wk ? `<label>Volte a settimana<select class="in" id="n-times">${[...Array(14)].map((_, i) => `<option value="${i + 1}"${i + 1 === it.times ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label>` : ''}
+    <div class="acts"><button type="button" class="danger" id="n-del">Elimina</button><button type="button" class="ghost" id="n-x">Annulla</button><button class="primary">Salva</button></div></form>`, () => {
+    $('#n-x').onclick = () => dlg.close();
+    $('#n-del').onclick = () => { dlg.close(); removeWithUndo([it.id], [], 'Eliminata'); };
+    $('#nf').onsubmit = e => { e.preventDefault(); const c = structuredClone(it); c.title = $('#n-title').value.trim() || c.title; if (wk) c.times = +$('#n-times').value; put(c, 1); dlg.close(); };
+  });
 }
 
 /* --- settimana --- */
@@ -580,12 +616,20 @@ document.addEventListener('click', e => {
       S.menu = false; location.hash = ''; removeWithUndo(ids, bk, 'Obiettivo eliminato'); break;
     }
     case 'sample': sample(); break;
+    case 'wbox': {
+      const c = structuredClone(S.items.get(b.closest('[data-wid]').dataset.wid)), wk = monday(S.day), i = +b.dataset.i, cur = c.done?.[wk] || 0;
+      c.done = c.done || {}; c.done[wk] = cur > i ? i : i + 1; put(c); break;
+    }
+    case 'otog': { const c = structuredClone(S.items.get(b.closest('[data-oid]').dataset.oid)); c.doneOn = c.doneOn ? null : S.day; put(c); break; }
+    case 'editnd': { const id = b.closest('[data-wid]')?.dataset.wid || b.closest('[data-oid]')?.dataset.oid; if (id) editNoDate(S.items.get(id)); break; }
   }
 });
 document.addEventListener('keydown', e => {
   const el = e.target; if (!el.dataset || !el.dataset.f || dlg.contains(el) || e.key !== 'Enter' || e.isComposing) return;
   const f = el.dataset.f, v = el.value.trim();
   if (f === 'quick') { e.preventDefault(); if (v) { S.focusK = 'q-day'; put(newTask({ title: v, date: S.day })); } }
+  else if (f === 'qwk') { e.preventDefault(); if (v) { S.focusK = 'q-wk'; put({ id: uid(), kind: 'weekly', title: v, times: S.wkn || 3, done: {}, order: Date.now() }); } }
+  else if (f === 'qopen') { e.preventDefault(); if (v) { S.focusK = 'q-open'; const t0 = today(); put({ id: uid(), kind: 'open', title: v, createdDay: S.day < t0 ? S.day : t0, doneOn: null, order: Date.now() }); } }
   else if (f === 'li') {
     e.preventDefault(); if (!v) return;
     const li = el.closest('.task'), c = structuredClone(S.items.get(li.dataset.id)); c.list = c.list || []; c.list.push({ id: uid(), t: v });
@@ -595,6 +639,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.big')) sizeBigs(); });
 document.addEventListener('change', e => {
+  if (e.target.id === 'q-wkn') { S.wkn = +e.target.value; return; }
   const el = e.target, f = el.dataset && el.dataset.f; if (!f || dlg.contains(el)) return;
   const v = el.value.trim();
   if (f === 'sub') { const c = structuredClone(S.items.get(el.closest('[data-sid]').dataset.sid)); c.title = v || 'Senza nome'; put(c); }
@@ -808,7 +853,7 @@ async function processGcal() {
 
 /* ---------- aggiornamento automatico ----------
    Quando su GitHub c'è una versione nuova (version.json), la pagina si ricarica da sola. */
-const APP_VERSION = '202612221048';
+const APP_VERSION = '202612261541';
 async function checkUpdate() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
